@@ -1,0 +1,75 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@using Oretan.Services
+@inject INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>Oretan - Quick Notes</PageTitle>
+
+<div class="note-container">
+    <textarea @bind="noteContent" 
+              @bind:event="oninput"
+              @onkeyup="OnContentChanged"
+              placeholder="Start typing your note here..."
+              class="note-textarea"></textarea>
+    
+    @if (!string.IsNullOrEmpty(currentNoteId))
+    {
+        <div class="note-info">
+            <p>Your note URL: <a href="/@currentNoteId" target="_blank">@GetFullUrl(currentNoteId)</a></p>
+            <p class="save-status">@saveStatus</p>
+        </div>
+    }
+</div>
+
+@code {
+    private string noteContent = string.Empty;
+    private string currentNoteId = string.Empty;
+    private string saveStatus = string.Empty;
+    private System.Threading.Timer? debounceTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Generate a new note ID when landing on home page
+        currentNoteId = NoteService.GenerateNoteId();
+        
+        // Redirect to the new note URL
+        Navigation.NavigateTo($"/{currentNoteId}");
+    }
+
+    private void OnContentChanged()
+    {
+        debounceTimer?.Dispose();
+        debounceTimer = new System.Threading.Timer(async _ =>
+        {
+            await SaveNote();
+            await InvokeAsync(StateHasChanged);
+        }, null, 1000, Timeout.Infinite);
+    }
+
+    private async Task SaveNote()
+    {
+        if (string.IsNullOrWhiteSpace(currentNoteId)) return;
+
+        try
+        {
+            await NoteService.CreateOrUpdateNoteAsync(currentNoteId, noteContent);
+            saveStatus = "✓ Saved";
+        }
+        catch (Exception ex)
+        {
+            saveStatus = $"Error: {ex.Message}";
+        }
+    }
+
+    private string GetFullUrl(string noteId)
+    {
+        var uri = new Uri(Navigation.Uri);
+        return $"{uri.Scheme}://{uri.Authority}/{noteId}";
+    }
+
+    public void Dispose()
+    {
+        debounceTimer?.Dispose();
+    }
+}
