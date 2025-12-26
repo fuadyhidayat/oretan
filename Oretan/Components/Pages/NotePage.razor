@@ -1,0 +1,100 @@
+@page "/{noteId}"
+@rendermode InteractiveServer
+@using Oretan.Services
+@using Oretan.Models
+@inject INoteService NoteService
+@inject NavigationManager Navigation
+
+<PageTitle>@NoteId - Oretan</PageTitle>
+
+<div class="note-container">
+    <textarea @bind="noteContent" 
+              @bind:event="oninput"
+              @bind:after="OnContentChanged"
+              placeholder="Start typing your note here..."
+              class="note-textarea"></textarea>
+    
+    <div class="note-info">
+        <p>Note URL: <strong>@GetFullUrl()</strong></p>
+        <p class="save-status">@saveStatus</p>
+        @if (note != null)
+        {
+            <p class="note-dates">Created: @note.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC | Last updated: @note.UpdatedAt.ToString("yyyy-MM-dd HH:mm") UTC</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string NoteId { get; set; } = string.Empty;
+
+    private string noteContent = string.Empty;
+    private string saveStatus = string.Empty;
+    private Note? note;
+    private System.Threading.Timer? debounceTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadNote();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadNote();
+    }
+
+    private async Task LoadNote()
+    {
+        if (string.IsNullOrWhiteSpace(NoteId)) return;
+
+        note = await NoteService.GetNoteAsync(NoteId);
+        if (note != null)
+        {
+            noteContent = note.Content;
+            saveStatus = "Loaded";
+        }
+        else
+        {
+            noteContent = string.Empty;
+            saveStatus = "New note";
+        }
+    }
+
+    private async Task OnContentChanged()
+    {
+        debounceTimer?.Dispose();
+        saveStatus = "Saving...";
+        
+        debounceTimer = new System.Threading.Timer(async _ =>
+        {
+            await SaveNote();
+            await InvokeAsync(StateHasChanged);
+        }, null, 1000, Timeout.Infinite);
+    }
+
+    private async Task SaveNote()
+    {
+        if (string.IsNullOrWhiteSpace(NoteId)) return;
+
+        try
+        {
+            note = await NoteService.CreateOrUpdateNoteAsync(NoteId, noteContent);
+            saveStatus = "✓ Saved";
+        }
+        catch (Exception ex)
+        {
+            saveStatus = $"Error: {ex.Message}";
+        }
+    }
+
+    private string GetFullUrl()
+    {
+        var uri = new Uri(Navigation.Uri);
+        return $"{uri.Scheme}://{uri.Authority}/{NoteId}";
+    }
+
+    public void Dispose()
+    {
+        debounceTimer?.Dispose();
+    }
+}
