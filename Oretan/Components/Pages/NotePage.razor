@@ -10,7 +10,7 @@
 <div class="note-container">
     <textarea @bind="noteContent" 
               @bind:event="oninput"
-              @onkeyup="OnContentChanged"
+              @bind:after="OnContentChanged"
               placeholder="Start typing your note here..."
               class="note-textarea"></textarea>
     
@@ -60,7 +60,7 @@
         }
     }
 
-    private void OnContentChanged()
+    private async Task OnContentChanged()
     {
         debounceTimer?.Dispose();
         saveStatus = "Saving...";

@@ -20,17 +20,12 @@ if (!string.IsNullOrEmpty(redisConnection))
 {
     try
     {
-        builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(redisConnection));
+        builder.Services.AddSingleton<IConnectionMultiplexer>(sp => ConnectionMultiplexer.Connect(redisConnection));
     }
     catch
     {
         // Redis not available, continue without it
-        builder.Services.AddSingleton<IConnectionMultiplexer>((IConnectionMultiplexer)null!);
     }
-}
-else
-{
-    builder.Services.AddSingleton<IConnectionMultiplexer>((IConnectionMultiplexer)null!);
 }
 
 // Add services
